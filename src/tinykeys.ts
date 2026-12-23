@@ -87,14 +87,25 @@ function parse(str: string): KeyBindingPress[] {
 }
 
 /**
+ * A symbol often needs a modifier just to be typed; ie. `?` is `Shift+/` on a
+ * US keyboard, and `[` is `Alt+5` (macOS) or `AltGraph+8` (Windows) on a German
+ * one. This returns the modifiers which may be held without being a part of the
+ * keybinding.
+ */
+function getOptionalModifiers(event: KeyboardEvent, key: string): string[] {
+  if (key !== event.key || !/^[^A-Za-z0-9]$/.test(key)) return [];
+  // Windows can report AltGraph as `Control+Alt`.
+  return getModifierState(event, "AltGraph")
+    ? ["Shift", "Alt", "Control"]
+    : ["Shift", "Alt"];
+}
+
+/**
  * This tells us if a series of events matches a key binding sequence either
  * partially or exactly.
  */
 function match(event: KeyboardEvent, press: KeyBindingPress): boolean {
-  // Special characters; `?` `!`
-  if (/^[^A-Za-z0-9]$/.test(event.key) && press[1] === event.key) {
-    return true;
-  }
+  let optionalModifiers = getOptionalModifiers(event, press[1]);
 
   // prettier-ignore
   return !(
@@ -115,7 +126,7 @@ function match(event: KeyboardEvent, press: KeyBindingPress): boolean {
 		// keybinding. So if they are pressed but aren't part of the current
 		// keybinding press, then we don't have a match.
 		KEYBINDING_MODIFIER_KEYS.find(mod => {
-			return !press[0].includes(mod) && press[1] !== mod && getModifierState(event, mod)
+			return !press[0].includes(mod) && press[1] !== mod && !optionalModifiers.includes(mod) && getModifierState(event, mod)
 		})
 	)
 }
